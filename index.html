@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat em Tempo Real</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="chat-container">
+    <h1>💬 Chat em Tempo Real</h1>
+
+    <div id="top">
+        <input type="text" id="name" placeholder="Seu nome">
+    </div>
+
+    <div id="messages"></div>
+
+    <div id="bottom">
+        <input type="text" id="message" placeholder="Digite sua mensagem">
+        <button id="sendBtn">Enviar</button>
+    </div>
+</div>
+
+<script>
+let userName = '';
+const ws = new WebSocket('ws://localhost:8081');
+
+const messagesDiv = document.getElementById('messages');
+const nameInput = document.getElementById('name');
+const messageInput = document.getElementById('message');
+const sendBtn = document.getElementById('sendBtn');
+
+ws.onopen = () => console.log('✅ Conexão WebSocket estabelecida');
+
+ws.onmessage = (event) => {
+    // Se a mensagem começa com ⚠️ ou ⚡ é aviso do sistema
+    if(event.data.startsWith('⚠️') || event.data.startsWith('⚡')){
+        addMessage(event.data, 'system');
+    } else {
+        addMessage(event.data);
+    }
+};
+
+ws.onerror = (error) => console.error('💥 Erro no WebSocket:', error);
+ws.onclose = () => addMessage('⚠️ Conexão com o servidor fechada.', 'system');
+
+nameInput.addEventListener('change', () => {
+    if(nameInput.value.trim()) {
+        userName = nameInput.value.trim();
+        nameInput.disabled = true;
+    }
+});
+
+sendBtn.addEventListener('click', sendMessage);
+messageInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') sendMessage();
+});
+
+function sendMessage() {
+    if (!userName) {
+        alert('Por favor, digite seu nome primeiro.');
+        return;
+    }
+
+    const message = messageInput.value.trim();
+    if (!message) return;
+
+    const formattedMessage = `${userName}: ${message}`;
+    ws.send(formattedMessage); // envia para outros clientes
+    addMessage(formattedMessage, 'own'); // mostra só localmente
+    messageInput.value = '';
+    messageInput.focus();
+}
+
+function addMessage(message, type = 'received') {
+    const p = document.createElement('p');
+    p.textContent = message;
+
+    if(type === 'own'){
+        p.className = 'own-message';
+    } else if(type === 'system'){
+        p.className = 'system-message';
+    } else {
+        p.className = 'received-message';
+    }
+
+    messagesDiv.appendChild(p);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+}
+</script>
+</body>
+</html>
